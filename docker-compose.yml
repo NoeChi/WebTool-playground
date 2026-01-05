@@ -1,0 +1,40 @@
+# 網頁工具分享平台開發環境 Docker Compose 配置
+version: '3.8'
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: web-tools-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: web_tools
+      MYSQL_USER: webtools
+      MYSQL_PASSWORD: webtools_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 可選：phpMyAdmin 資料庫管理介面
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: web-tools-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - mariadb
+    environment:
+      PMA_HOST: mariadb
+      PMA_PORT: 3306
+      MYSQL_ROOT_PASSWORD: password
+    ports:
+      - "8080:80"
+
+volumes:
+  mariadb_data:
+    driver: local

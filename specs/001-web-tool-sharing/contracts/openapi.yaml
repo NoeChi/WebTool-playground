@@ -1,0 +1,604 @@
+openapi: 3.1.0
+info:
+  title: 網頁工具分享平台 API
+  description: |
+    網頁工具分享平台的 RESTful API。
+    允許使用者註冊、登入、上傳網頁工具，並追蹤點擊次數。
+  version: 1.0.0
+  contact:
+    name: API 支援
+servers:
+  - url: http://localhost:8000/api/v1
+    description: 開發伺服器
+
+tags:
+  - name: 身份驗證
+    description: 使用者註冊、登入、登出操作
+  - name: 工具
+    description: 網頁工具 CRUD 和點擊追蹤
+  - name: 使用者
+    description: 使用者資訊操作
+
+paths:
+  /auth/register:
+    post:
+      tags: [身份驗證]
+      summary: 註冊新使用者
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: 註冊成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: 驗證錯誤
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 帳號已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags: [身份驗證]
+      summary: 使用者登入
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLogin'
+      responses:
+        '200':
+          description: 登入成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: 設定 refresh_token httpOnly cookie
+        '401':
+          description: 帳號或密碼錯誤
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      tags: [身份驗證]
+      summary: 使用者登出
+      operationId: logoutUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 登出成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 登出成功
+        '401':
+          description: 未授權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/refresh:
+    post:
+      tags: [身份驗證]
+      summary: 重新整理存取權杖
+      operationId: refreshToken
+      description: 使用 httpOnly cookie 中的 refresh_token 取得新的 access_token
+      responses:
+        '200':
+          description: 重新整理成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Refresh token 無效或過期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tools:
+    get:
+      tags: [工具]
+      summary: 取得工具列表（畫廊）
+      operationId: listTools
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: 頁碼
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: 每頁項目數
+        - name: sort_by
+          in: query
+          schema:
+            type: string
+            enum: [total_clicks, monthly_clicks, created_at]
+            default: created_at
+          description: 排序欄位
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: 排序方向
+      responses:
+        '200':
+          description: 成功取得工具列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedToolsResponse'
+
+    post:
+      tags: [工具]
+      summary: 上傳新工具
+      operationId: createTool
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToolCreate'
+      responses:
+        '201':
+          description: 工具上傳成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+        '400':
+          description: 驗證錯誤
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未授權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: URL 已存在
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - type: object
+                    properties:
+                      existing_tool_id:
+                        type: integer
+                        description: 現有工具的 ID
+
+  /tools/{id}:
+    get:
+      tags: [工具]
+      summary: 取得單一工具詳情
+      operationId: getTool
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 成功取得工具
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+        '404':
+          description: 工具不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags: [工具]
+      summary: 更新工具（僅上傳者可用）
+      operationId: updateTool
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToolUpdate'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+        '401':
+          description: 未授權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 無權限編輯此工具
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 工具不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [工具]
+      summary: 刪除工具（僅上傳者可用）
+      operationId: deleteTool
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: 刪除成功
+        '401':
+          description: 未授權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 無權限刪除此工具
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 工具不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tools/{id}/click:
+    post:
+      tags: [工具]
+      summary: 記錄工具點擊
+      operationId: recordClick
+      description: |
+        記錄對工具的點擊。
+        同一 IP 或使用者對同一工具每小時只計一次點擊。
+        回傳工具的完整 URL 供前端重導向。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 點擊已記錄
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  redirect_url:
+                    type: string
+                    format: uri
+                    description: 工具的完整 URL
+                  counted:
+                    type: boolean
+                    description: 此次點擊是否被計入（可能因速率限制而未計入）
+        '404':
+          description: 工具不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/me:
+    get:
+      tags: [使用者]
+      summary: 取得當前使用者資訊
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功取得使用者資訊
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: 未授權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/me/tools:
+    get:
+      tags: [使用者]
+      summary: 取得當前使用者上傳的工具
+      operationId: getCurrentUserTools
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 成功取得工具列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedToolsResponse'
+        '401':
+          description: 未授權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT 存取權杖
+
+  schemas:
+    UserCreate:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9_]+$'
+          description: 使用者帳號（僅允許英數字和底線）
+          example: john_doe
+        password:
+          type: string
+          minLength: 8
+          description: 密碼（須包含大小寫字母和數字）
+          example: Password123
+
+    UserLogin:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: john_doe
+        password:
+          type: string
+          example: Password123
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: john_doe
+        created_at:
+          type: string
+          format: date-time
+
+    AuthResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: JWT 存取權杖
+        token_type:
+          type: string
+          example: bearer
+        expires_in:
+          type: integer
+          description: Token 過期時間（秒）
+          example: 1800
+        user:
+          $ref: '#/components/schemas/UserResponse'
+
+    ToolCreate:
+      type: object
+      required: [url, name, description]
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: 工具網址
+          example: https://example.com/tool
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: 工具名稱
+          example: 超實用計算機
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 工具描述
+          example: 這是一個功能強大的線上計算機工具
+
+    ToolUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    ToolResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        url:
+          type: string
+          format: uri
+          example: https://example.com/tool
+        name:
+          type: string
+          example: 超實用計算機
+        description:
+          type: string
+          example: 這是一個功能強大的線上計算機工具
+        uploader_username:
+          type: string
+          example: john_doe
+        total_clicks:
+          type: integer
+          example: 150
+        monthly_clicks:
+          type: integer
+          example: 42
+        created_at:
+          type: string
+          format: date-time
+        rank:
+          type: integer
+          nullable: true
+          description: 排名（僅在排序且為前 5 名時包含）
+          example: 1
+
+    PaginatedToolsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolResponse'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 20
+        total_items:
+          type: integer
+          example: 100
+        total_pages:
+          type: integer
+          example: 5
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - RATE_LIMITED
+                - INTERNAL_ERROR
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              description: 使用者可讀的錯誤訊息（繁體中文）
+              example: 工具名稱不得超過 50 字元
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                    example: name
+                  message:
+                    type: string
+                    example: 超過最大長度限制

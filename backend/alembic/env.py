@@ -1,0 +1,70 @@
+"""Alembic 遷移環境配置"""
+from logging.config import fileConfig
+
+from alembic import context
+from sqlalchemy import engine_from_config, pool
+
+from src.core.config import settings
+from src.core.database import Base
+
+# 導入所有模型以確保它們被註冊到 Base.metadata
+from src.models import ClickEvent, User, WebTool  # noqa: F401
+
+# Alembic Config 物件
+config = context.config
+
+# 設定資料庫 URL
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+
+# 設定日誌
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+
+# 目標 metadata（用於 autogenerate）
+target_metadata = Base.metadata
+
+
+def run_migrations_offline() -> None:
+    """
+    離線模式執行遷移
+    
+    在這個模式下，只生成 SQL 語句而不實際執行。
+    """
+    url = config.get_main_option("sqlalchemy.url")
+    context.configure(
+        url=url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    """
+    線上模式執行遷移
+    
+    建立資料庫連線並執行遷移。
+    """
+    connectable = engine_from_config(
+        config.get_section(config.config_ini_section, {}),
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+
+    with connectable.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+        )
+
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()
