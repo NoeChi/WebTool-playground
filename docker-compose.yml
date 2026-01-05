@@ -1,7 +1,8 @@
-# 網頁工具分享平台開發環境 Docker Compose 配置
-version: '3.8'
+# 網頁工具分享平台 Docker Compose 配置
+# 執行: docker compose up -d --build
 
 services:
+  # MariaDB 資料庫
   mariadb:
     image: mariadb:10.11
     container_name: web-tools-db
@@ -11,8 +12,6 @@ services:
       MYSQL_DATABASE: web_tools
       MYSQL_USER: webtools
       MYSQL_PASSWORD: webtools_password
-    ports:
-      - "3306:3306"
     volumes:
       - mariadb_data:/var/lib/mysql
     healthcheck:
@@ -20,12 +19,62 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - web-tools-network
+
+  # FastAPI 後端
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: web-tools-backend
+    restart: unless-stopped
+    environment:
+      - APP_NAME=網頁工具分享平台
+      - APP_ENV=production
+      - DEBUG=false
+      - DATABASE_URL=mysql+pymysql://webtools:webtools_password@mariadb:3306/web_tools
+      - JWT_SECRET_KEY=your-super-secret-key-change-in-production
+      - JWT_ALGORITHM=HS256
+      - JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - JWT_REFRESH_TOKEN_EXPIRE_DAYS=7
+      - CORS_ORIGINS=["http://localhost", "http://localhost:80", "http://localhost:3000"]
+      - TIMEZONE=Asia/Taipei
+      - DB_HOST=mariadb
+      - DB_PORT=3306
+      - DB_USER=webtools
+      - DB_PASSWORD=webtools_password
+    ports:
+      - "8000:8000"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - web-tools-network
+
+  # Vue 3 前端
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=/api/v1
+    container_name: web-tools-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - web-tools-network
 
   # 可選：phpMyAdmin 資料庫管理介面
   phpmyadmin:
     image: phpmyadmin:latest
     container_name: web-tools-phpmyadmin
     restart: unless-stopped
+    profiles:
+      - tools
     depends_on:
       - mariadb
     environment:
@@ -34,6 +83,12 @@ services:
       MYSQL_ROOT_PASSWORD: password
     ports:
       - "8080:80"
+    networks:
+      - web-tools-network
+
+networks:
+  web-tools-network:
+    driver: bridge
 
 volumes:
   mariadb_data:
