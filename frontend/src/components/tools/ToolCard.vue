@@ -34,6 +34,18 @@ function formatNumber(num: number): string {
   }
   return num.toString()
 }
+
+// 獲取排名圖示
+function getRankIcon(rank: number): string {
+  const icons: Record<number, string> = {
+    1: '🏆',
+    2: '🥈',
+    3: '🥉',
+    4: '⭐',
+    5: '✨'
+  }
+  return icons[rank] || '🔥'
+}
 </script>
 
 <template>
@@ -44,7 +56,8 @@ function formatNumber(num: number): string {
   >
     <!-- 排名徽章 -->
     <div v-if="tool.rank && tool.rank <= 5" class="rank-badge" :class="`rank-${tool.rank}`">
-      {{ tool.rank }}
+      <span class="rank-icon">{{ getRankIcon(tool.rank) }}</span>
+      <span class="rank-number">#{{ tool.rank }}</span>
     </div>
 
     <header class="card-header">
@@ -112,35 +125,75 @@ function formatNumber(num: number): string {
 
 .rank-badge {
   position: absolute;
-  top: -8px;
-  right: 16px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  top: -4px;
+  right: 12px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  padding: 6px 10px 4px;
+  border-radius: 0 0 12px 12px;
   font-weight: bold;
-  font-size: 0.9rem;
   color: white;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  animation: badgeSlideIn 0.4s ease-out;
+  z-index: 10;
+}
+
+@keyframes badgeSlideIn {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.rank-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+}
+
+.rank-number {
+  font-size: 0.7rem;
+  opacity: 0.9;
+  margin-top: 2px;
 }
 
 .rank-badge.rank-1 {
-  background: linear-gradient(135deg, #ffd700, #ffb300);
+  background: linear-gradient(180deg, #ffd700 0%, #f9a825 50%, #ff8f00 100%);
+  box-shadow: 0 4px 16px rgba(255, 215, 0, 0.5);
+}
+
+.rank-badge.rank-1 .rank-icon {
+  animation: trophyBounce 2s ease-in-out infinite;
+}
+
+@keyframes trophyBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
 }
 
 .rank-badge.rank-2 {
-  background: linear-gradient(135deg, #c0c0c0, #a0a0a0);
+  background: linear-gradient(180deg, #e8e8e8 0%, #b0b0b0 50%, #909090 100%);
+  box-shadow: 0 4px 12px rgba(160, 160, 160, 0.5);
 }
 
 .rank-badge.rank-3 {
-  background: linear-gradient(135deg, #cd7f32, #b8702c);
+  background: linear-gradient(180deg, #d4a574 0%, #cd7f32 50%, #a0522d 100%);
+  box-shadow: 0 4px 12px rgba(205, 127, 50, 0.5);
 }
 
-.rank-badge.rank-4,
+.rank-badge.rank-4 {
+  background: linear-gradient(180deg, #667eea 0%, #5a67d8 50%, #4c51bf 100%);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
 .rank-badge.rank-5 {
-  background: linear-gradient(135deg, var(--primary-color), #3a7bc8);
+  background: linear-gradient(180deg, #48bb78 0%, #38a169 50%, #2f855a 100%);
+  box-shadow: 0 4px 12px rgba(72, 187, 120, 0.4);
 }
 
 .card-header {
