@@ -2,22 +2,17 @@
   ============================================================================
   SYNC IMPACT REPORT
   ============================================================================
-  Version change: N/A → 1.0.0 (initial adoption)
+  Version change: 1.0.0 → 1.1.0 (MINOR - new principle added)
   
-  Modified principles: N/A (initial creation)
+  Modified principles: None
   
   Added sections:
-    - Preamble
-    - Principle 1: Code Quality
-    - Principle 2: Testing Standards
-    - Principle 3: User Experience Consistency
-    - Principle 4: Performance Requirements
-    - Governance section
+    - Principle 5: Documentation Language (Traditional Chinese requirement)
   
-  Removed sections: N/A
+  Removed sections: None
   
   Templates requiring updates:
-    ✅ plan-template.md - Constitution Check section aligned
+    ✅ plan-template.md - Constitution Check section updated with language gate
     ✅ spec-template.md - Requirements align with principles
     ✅ tasks-template.md - Task phases align with quality gates
   
@@ -27,7 +22,7 @@
 
 # Project Constitution: wt
 
-**Version**: 1.0.0  
+**Version**: 1.1.0  
 **Ratification Date**: 2026-01-05  
 **Last Amended**: 2026-01-05
 
@@ -145,6 +140,33 @@ architectural problems. Proactive measurement prevents gradual degradation.
 
 ---
 
+## Principle 5: Documentation Language
+
+All project documentation MUST be written in Traditional Chinese (zh-TW) to ensure
+consistency and accessibility for the target audience.
+
+### Requirements
+
+- All feature specifications (`spec.md`) MUST be written in Traditional Chinese.
+- All implementation plans (`plan.md`) MUST be written in Traditional Chinese.
+- All user-facing documentation (README, guides, help text) MUST be written in
+  Traditional Chinese.
+- Error messages and CLI output displayed to users MUST be in Traditional Chinese.
+- Code comments MAY be written in English for technical clarity, but inline
+  documentation intended for end users MUST be in Traditional Chinese.
+- Technical terms without established Traditional Chinese equivalents MAY retain
+  their English form with parenthetical explanation on first use.
+- All documentation MUST use proper Traditional Chinese punctuation (e.g., 「」for
+  quotations, 、for enumeration).
+
+### Rationale
+
+Consistent language usage ensures accessibility for the primary user base, reduces
+communication friction, and maintains professional quality across all project
+artifacts.
+
+---
+
 ## Governance
 
 ### Amendment Procedure
@@ -190,4 +212,5 @@ Use this checklist in feature specifications and implementation plans:
 - [ ] **Testing Standards**: Test strategy defined, coverage target identified
 - [ ] **UX Consistency**: CLI conventions followed, error messages actionable
 - [ ] **Performance**: Thresholds identified, profiling planned if applicable
+- [ ] **Documentation Language**: All specs, plans, and user docs in Traditional Chinese (zh-TW)
 ```

@@ -39,6 +39,8 @@
       error messages, and output format consistency planned.
 - [ ] **Performance**: Response time thresholds (<500ms CLI), memory limits (<100MB),
       progress indicators for long operations, algorithm complexity reviewed.
+- [ ] **Documentation Language**: All specifications, plans, and user-facing
+      documentation written in Traditional Chinese (zh-TW).
 
 ## Project Structure
 
