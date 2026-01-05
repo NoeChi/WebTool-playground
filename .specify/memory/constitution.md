@@ -1,50 +1,193 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+  ============================================================================
+  SYNC IMPACT REPORT
+  ============================================================================
+  Version change: N/A → 1.0.0 (initial adoption)
+  
+  Modified principles: N/A (initial creation)
+  
+  Added sections:
+    - Preamble
+    - Principle 1: Code Quality
+    - Principle 2: Testing Standards
+    - Principle 3: User Experience Consistency
+    - Principle 4: Performance Requirements
+    - Governance section
+  
+  Removed sections: N/A
+  
+  Templates requiring updates:
+    ✅ plan-template.md - Constitution Check section aligned
+    ✅ spec-template.md - Requirements align with principles
+    ✅ tasks-template.md - Task phases align with quality gates
+  
+  Follow-up TODOs: None
+  ============================================================================
+-->
 
-## Core Principles
+# Project Constitution: wt
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+**Version**: 1.0.0  
+**Ratification Date**: 2026-01-05  
+**Last Amended**: 2026-01-05
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+## Preamble
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+This constitution defines the non-negotiable principles governing the development of
+the **wt** project. All feature specifications, implementation plans, and code
+contributions MUST comply with these principles. Violations require explicit
+justification and governance review before proceeding.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+---
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+## Principle 1: Code Quality
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+All code contributions MUST maintain high standards of readability, maintainability,
+and correctness.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### Requirements
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- All Python code MUST pass `ruff` linting with zero errors before merge.
+- All Python code MUST be formatted with `ruff format` or an equivalent formatter.
+- All functions and classes MUST include docstrings describing purpose, parameters,
+  and return values.
+- Type hints MUST be used for all function signatures and class attributes.
+- Code complexity MUST be minimized: functions SHOULD NOT exceed 50 lines; cyclomatic
+  complexity SHOULD NOT exceed 10 per function.
+- Magic numbers and hardcoded strings MUST be replaced with named constants or
+  configuration values.
+- Dead code, unused imports, and commented-out code MUST be removed before merge.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### Rationale
+
+Consistent code quality reduces cognitive load during reviews, accelerates onboarding
+of new contributors, and prevents accumulation of technical debt that slows future
+development.
+
+---
+
+## Principle 2: Testing Standards
+
+All features MUST be verified through automated tests that provide confidence in
+correctness and prevent regressions.
+
+### Requirements
+
+- All new features MUST include unit tests covering core logic paths.
+- Integration tests MUST be written for any feature involving external dependencies
+  (databases, APIs, file systems).
+- Test coverage for new code MUST be at least 80% of statements.
+- Tests MUST be deterministic: no flaky tests are permitted in the main branch.
+- Tests MUST run in isolation without requiring manual setup or external services
+  (use mocks, fixtures, or containers).
+- Test names MUST clearly describe the scenario being tested using the pattern:
+  `test_<function>_<scenario>_<expected_outcome>`.
+- All tests MUST pass before any code is merged to the main branch.
+
+### Rationale
+
+Comprehensive testing catches bugs early, enables confident refactoring, and serves
+as living documentation of expected behavior. Flaky tests erode trust and waste
+developer time.
+
+---
+
+## Principle 3: User Experience Consistency
+
+All user-facing interfaces MUST provide a predictable, intuitive, and coherent
+experience.
+
+### Requirements
+
+- CLI commands MUST follow consistent naming conventions (verb-noun pattern, e.g.,
+  `create-project`, `list-tasks`).
+- All CLI commands MUST provide `--help` documentation with usage examples.
+- Error messages MUST be actionable: they MUST explain what went wrong and suggest
+  how to fix it.
+- Output formats MUST be consistent across commands (e.g., consistent use of colors,
+  spacing, and structure).
+- Interactive prompts MUST have sensible defaults and support non-interactive mode
+  via flags.
+- Breaking changes to CLI interfaces MUST be documented in release notes and follow
+  semantic versioning.
+- User-facing text MUST be free of jargon, typos, and grammatical errors.
+
+### Rationale
+
+Consistent UX reduces user friction, lowers the learning curve, and builds trust.
+Inconsistent interfaces frustrate users and increase support burden.
+
+---
+
+## Principle 4: Performance Requirements
+
+All features MUST meet defined performance thresholds and avoid introducing
+regressions.
+
+### Requirements
+
+- CLI commands MUST respond within 500ms for operations not involving network or
+  heavy I/O.
+- Memory usage MUST remain under 100MB for typical workloads unless explicitly
+  justified.
+- Long-running operations MUST display progress indicators to the user.
+- Performance-critical paths MUST be profiled before and after significant changes.
+- No O(n²) or worse algorithms are permitted for operations on user-scale data
+  (>1000 items) without explicit justification and approval.
+- Startup time MUST remain under 200ms for the main entry point.
+- Resource cleanup (file handles, connections) MUST be guaranteed via context
+  managers or equivalent patterns.
+
+### Rationale
+
+Poor performance degrades user experience, limits adoption, and can indicate deeper
+architectural problems. Proactive measurement prevents gradual degradation.
+
+---
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+### Amendment Procedure
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+1. Propose changes via a pull request modifying this constitution file.
+2. Changes MUST include a rationale explaining the need for the amendment.
+3. Version number MUST be incremented according to semantic versioning:
+   - **MAJOR**: Removal or fundamental redefinition of a principle.
+   - **MINOR**: Addition of new principles or material expansion of guidance.
+   - **PATCH**: Clarifications, wording improvements, or typo fixes.
+4. All active maintainers MUST be notified of proposed amendments.
+5. Amendments take effect upon merge to the main branch.
+
+### Compliance Review
+
+- All feature specifications MUST include a "Constitution Check" section verifying
+  alignment with each principle.
+- Implementation plans MUST document how each principle will be satisfied.
+- Code reviews MUST verify compliance with applicable principles.
+- Violations discovered post-merge MUST be addressed in the next release cycle.
+
+### Versioning Policy
+
+This constitution follows semantic versioning. The version number reflects the
+governance impact of changes:
+
+| Change Type | Version Bump | Example |
+|-------------|--------------|---------|
+| Principle removed or redefined | MAJOR | 1.0.0 → 2.0.0 |
+| New principle added | MINOR | 1.0.0 → 1.1.0 |
+| Wording clarification | PATCH | 1.0.0 → 1.0.1 |
+
+---
+
+## Appendix: Constitution Check Template
+
+Use this checklist in feature specifications and implementation plans:
+
+```markdown
+## Constitution Check
+
+- [ ] **Code Quality**: Linting, formatting, type hints, docstrings planned
+- [ ] **Testing Standards**: Test strategy defined, coverage target identified
+- [ ] **UX Consistency**: CLI conventions followed, error messages actionable
+- [ ] **Performance**: Thresholds identified, profiling planned if applicable
+```

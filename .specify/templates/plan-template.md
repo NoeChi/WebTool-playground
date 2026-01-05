@@ -31,7 +31,14 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- [ ] **Code Quality**: Linting (ruff), formatting, type hints, and docstring
+      requirements identified; complexity limits acknowledged.
+- [ ] **Testing Standards**: Test strategy defined (unit, integration); coverage
+      target ≥80%; deterministic test plan in place.
+- [ ] **UX Consistency**: CLI naming conventions (verb-noun), help text, actionable
+      error messages, and output format consistency planned.
+- [ ] **Performance**: Response time thresholds (<500ms CLI), memory limits (<100MB),
+      progress indicators for long operations, algorithm complexity reviewed.
 
 ## Project Structure
 
