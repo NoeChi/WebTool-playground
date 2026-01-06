@@ -146,7 +146,7 @@ async def record_click(
     記錄工具點擊
 
     - 無論是否登入都會記錄點擊
-    - 同一 IP/使用者對同一工具每小時限制一次有效點擊
+    - 每次點擊都會計算，同一使用者多次點擊也會累加
     """
     # 取得客戶端 IP
     ip_address = request.client.host if request.client else "unknown"
