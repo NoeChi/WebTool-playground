@@ -152,7 +152,9 @@ class WebTool(Base):
 - `PRIMARY KEY (id)`
 - `INDEX idx_click_tool (tool_id)`
 - `INDEX idx_click_time (clicked_at)`
-- `INDEX idx_click_rate_limit (tool_id, ip_address, clicked_at)` — 用於速率限制查詢
+- ~~`INDEX idx_click_rate_limit (tool_id, ip_address, clicked_at)`~~ — *已移除（2026-01-06）：原用於速率限制查詢*
+
+**註**：速率限制索引已移除，因為不再檢查點擊速率。保留其他索引用於分析和查詢優化。
 
 **SQLAlchemy 模型**：
 
@@ -194,26 +196,29 @@ class ClickEvent(Base):
 
 ### 點擊計數邏輯
 
+**更新日期**：2026-01-06（已移除速率限制）
+
 ```text
 新點擊請求
     │
     ▼
-檢查速率限制 ──────────────────────────────────────────┐
-(過去 1 小時內同 IP/User 對同 Tool 是否有點擊？)       │
-    │                                                  │
-    │ 無記錄                          有記錄           │
-    ▼                                    ▼             │
-記錄 ClickEvent                      忽略（不計數）    │
-    │                                    │             │
-    ▼                                    │             │
-原子更新計數器                           │             │
-total_clicks += 1                        │             │
-monthly_clicks += 1                      │             │
-    │                                    │             │
-    └────────────────────────────────────┴─────────────┘
-                          │
-                          ▼
-                    重導向至工具 URL
+檢查工具是否存在
+    │
+    ├─ 否 → 返回 404 錯誤
+    │
+    └─ 是 → 記錄點擊事件
+            │
+            ├─ 新增 ClickEvent 記錄
+            ├─ total_clicks += 1
+            └─ monthly_clicks += 1
+                    │
+                    ▼
+              重導向至工具 URL
+
+註：2026-01-06 修改
+- 移除速率限制檢查（原：同一 IP/使用者每小時限一次）
+- 每次點擊都計算，計算總人次而非唯一使用者數
+- 所有點擊事件仍完整記錄在 click_events 表中
 ```
 
 ---
@@ -261,7 +266,7 @@ CREATE TABLE click_events (
     clicked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_click_tool (tool_id),
     INDEX idx_click_time (clicked_at),
-    INDEX idx_click_rate_limit (tool_id, ip_address, clicked_at),
+    -- 註：idx_click_rate_limit 已移除（2026-01-06），因為不再使用速率限制
     CONSTRAINT fk_click_tool FOREIGN KEY (tool_id) 
         REFERENCES web_tools(id) ON DELETE CASCADE,
     CONSTRAINT fk_click_user FOREIGN KEY (user_id) 
@@ -386,26 +391,54 @@ def get_tools_sorted(
     return db.scalars(query).all(), total
 ```
 
-### 速率限制檢查
+### 記錄點擊（2026-01-06 更新）
 
 ```python
-def can_count_click(
+def record_click(
     db: Session,
     tool_id: int,
     ip_address: str,
     user_id: int | None
-) -> bool:
-    one_hour_ago = datetime.now(tz=ZoneInfo("Asia/Taipei")) - timedelta(hours=1)
+) -> None:
+    """記錄點擊事件並更新計數
     
-    query = select(ClickEvent).where(
-        ClickEvent.tool_id == tool_id,
-        ClickEvent.clicked_at >= one_hour_ago,
-        or_(
-            ClickEvent.ip_address == ip_address,
-            ClickEvent.user_id == user_id if user_id else False
-        )
+    註：2026-01-06 已移除速率限制，每次點擊都計算
+    """
+    # 記錄點擊事件
+    click_event = ClickEvent(
+        tool_id=tool_id,
+        user_id=user_id,
+        ip_address=ip_address
     )
+    db.add(click_event)
     
-    existing = db.scalar(query)
-    return existing is None
+    # 更新工具點擊計數
+    tool = db.get(WebTool, tool_id)
+    if tool:
+        tool.total_clicks += 1
+        tool.monthly_clicks += 1
+        db.commit()
+```
+
+---
+
+## 資料一致性與索引策略
+
+### 索引使用說明
+
+**查詢優化索引**：
+- `idx_tool_total_clicks` - 支援按總點擊排序
+- `idx_tool_monthly_clicks` - 支援按月點擊排序
+- `idx_tool_created` - 支援按時間排序
+- `idx_click_tool` - 支援點擊事件查詢
+- `idx_click_time` - 支援時間範圍分析
+
+**已移除的索引**（2026-01-06）：
+- ~~`idx_click_rate_limit`~~ - 原用於速率限制檢查，現已不需要
+
+### 資料完整性
+
+- **級聯刪除**：刪除使用者時，其上傳的工具也會刪除（CASCADE）
+- **NULL 處理**：刪除使用者時，點擊事件的 user_id 設為 NULL（SET NULL）
+- **原子更新**：點擊計數器更新在事務中執行，確保一致性
 ```
