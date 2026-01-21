@@ -37,7 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
+# localhost:8000/health
 @app.get("/health")
 async def health_check() -> dict[str, str]:
     """健康檢查端點"""

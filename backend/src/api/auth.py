@@ -16,8 +16,11 @@ def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
 
 @router.post(
     "/register",
+    # API 回傳的資料格式必須符合 AuthResponse 模型。FastAPI 會自動過濾掉不在模型中的多餘欄位。
     response_model=AuthResponse,
+    # 執行成功時，回傳 HTTP 狀態碼 201（代表已成功建立資源），而非預設的 200。
     status_code=status.HTTP_201_CREATED,
+    # 執行成功時，回傳 HTTP 狀態碼 201（代表已成功建立資源），而非預設的 200。
     summary="使用者註冊",
     description="註冊新帳戶，成功後自動登入並返回認證令牌",
 )
