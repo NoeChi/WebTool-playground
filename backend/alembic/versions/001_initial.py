@@ -45,6 +45,7 @@ def upgrade() -> None:
         sa.Column("uploader_id", sa.Integer(), nullable=False),
         sa.Column("total_clicks", sa.Integer(), server_default="0", nullable=False),
         sa.Column("monthly_clicks", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("total_likes", sa.Integer(), server_default="0", nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(),
@@ -72,6 +73,9 @@ def upgrade() -> None:
     )
     op.create_index(
         "idx_tool_monthly_clicks", "web_tools", [sa.text("monthly_clicks DESC")]
+    )
+    op.create_index(
+        "idx_tool_total_likes", "web_tools", [sa.text("total_likes DESC")]
     )
     op.create_index("idx_tool_created", "web_tools", [sa.text("created_at DESC")])
 
@@ -110,9 +114,40 @@ def upgrade() -> None:
         ["tool_id", "ip_address", "clicked_at"],
     )
 
+    # 建立 like_events 表
+    op.create_table(
+        "like_events",
+        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+        sa.Column("tool_id", sa.Integer(), nullable=False),
+        sa.Column("user_id", sa.Integer(), nullable=False),
+        sa.Column(
+            "liked_at",
+            sa.DateTime(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
+            nullable=False,
+        ),
+        sa.ForeignKeyConstraint(
+            ["tool_id"],
+            ["web_tools.id"],
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id"),
+        # 確保每個使用者對每個工具只能按讚一次
+        sa.UniqueConstraint("tool_id", "user_id", name="uq_like_tool_user"),
+    )
+    op.create_index("idx_like_tool", "like_events", ["tool_id"])
+    op.create_index("idx_like_user", "like_events", ["user_id"])
+    op.create_index("idx_like_created", "like_events", [sa.text("liked_at DESC")])
+
 
 def downgrade() -> None:
     # 刪除所有表（反向順序）
+    op.drop_table("like_events")
     op.drop_table("click_events")
     op.drop_table("web_tools")
     op.drop_table("users")
