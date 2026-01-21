@@ -38,6 +38,9 @@ class User(Base):
     click_events: Mapped[list["ClickEvent"]] = relationship(  # noqa: F821
         "ClickEvent", back_populates="user", lazy="selectin"
     )
+    like_events: Mapped[list["LikeEvent"]] = relationship(  # noqa: F821
+        "LikeEvent", back_populates="user", lazy="selectin"
+    )
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, username='{self.username}')>"

@@ -1,5 +1,6 @@
 """工具服務"""
 from math import ceil
+from typing import TYPE_CHECKING
 
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, joinedload
@@ -12,6 +13,9 @@ from src.core.exceptions import (
 from src.models.user import User
 from src.models.web_tool import WebTool
 from src.schemas.tool import ToolCreate, ToolListResponse, ToolResponse, ToolUpdate
+
+if TYPE_CHECKING:
+    from src.services.like_service import LikeService
 
 
 class ToolService:
@@ -55,7 +59,12 @@ class ToolService:
 
         return ToolResponse.model_validate(tool)
 
-    def get_by_id(self, tool_id: int) -> ToolResponse:
+    def get_by_id(
+        self,
+        tool_id: int,
+        current_user: User | None = None,
+        like_service: "LikeService | None" = None,
+    ) -> ToolResponse:
         """
         根據 ID 取得工具
 
@@ -71,7 +80,13 @@ class ToolService:
         if not tool:
             raise ToolNotFoundException(tool_id)
 
-        return ToolResponse.model_validate(tool)
+        response = ToolResponse.model_validate(tool)
+        
+        # 設置 user_liked
+        if current_user and like_service:
+            response.user_liked = like_service.check_user_liked(tool_id, current_user.id)
+
+        return response
 
     def update(
         self, tool_id: int, tool_data: ToolUpdate, current_user: User
@@ -138,6 +153,8 @@ class ToolService:
         page_size: int = 20,
         sort_by: str = "created_at",
         order: str = "desc",
+        current_user: User | None = None,
+        like_service: "LikeService | None" = None,
     ) -> ToolListResponse:
         """
         列出工具
@@ -145,8 +162,10 @@ class ToolService:
         Args:
             page: 頁碼（從 1 開始）
             page_size: 每頁數量
-            sort_by: 排序欄位（created_at, total_clicks, monthly_clicks）
+            sort_by: 排序欄位（created_at, total_clicks, monthly_clicks, total_likes）
             order: 排序方向（asc, desc）
+            current_user: 當前使用者（可選）
+            like_service: 按讚服務（可選）
 
         Returns:
             ToolListResponse: 分頁工具列表
@@ -163,6 +182,8 @@ class ToolService:
             order_column = WebTool.total_clicks
         elif sort_by == "monthly_clicks":
             order_column = WebTool.monthly_clicks
+        elif sort_by == "total_likes":
+            order_column = WebTool.total_likes
         else:
             order_column = WebTool.created_at
 
@@ -184,12 +205,19 @@ class ToolService:
 
         tools = self.db.execute(query).scalars().unique().all()
 
-        # 計算排名（如果按點擊排序）
+        # 取得使用者已按讚的工具 ID 集合
+        user_liked_ids: set[int] = set()
+        if current_user and like_service:
+            tool_ids = [t.id for t in tools]
+            user_liked_ids = like_service.get_user_liked_tool_ids(current_user.id, tool_ids)
+
+        # 計算排名（如果按點擊或按讚排序）
         items = []
         for i, tool in enumerate(tools):
             tool_response = ToolResponse.model_validate(tool)
-            if sort_by in ("total_clicks", "monthly_clicks"):
+            if sort_by in ("total_clicks", "monthly_clicks", "total_likes"):
                 tool_response.rank = offset + i + 1
+            tool_response.user_liked = tool.id in user_liked_ids
             items.append(tool_response)
 
         return ToolListResponse(
@@ -205,6 +233,8 @@ class ToolService:
         user_id: int,
         page: int = 1,
         page_size: int = 20,
+        current_user: User | None = None,
+        like_service: "LikeService | None" = None,
     ) -> ToolListResponse:
         """取得使用者上傳的工具列表"""
         page = max(1, page)
@@ -229,8 +259,20 @@ class ToolService:
 
         tools = self.db.execute(query).scalars().unique().all()
 
+        # 取得使用者已按讚的工具 ID 集合
+        user_liked_ids: set[int] = set()
+        if current_user and like_service:
+            tool_ids = [t.id for t in tools]
+            user_liked_ids = like_service.get_user_liked_tool_ids(current_user.id, tool_ids)
+
+        items = []
+        for tool in tools:
+            tool_response = ToolResponse.model_validate(tool)
+            tool_response.user_liked = tool.id in user_liked_ids
+            items.append(tool_response)
+
         return ToolListResponse(
-            items=[ToolResponse.model_validate(t) for t in tools],
+            items=items,
             total=total,
             page=page,
             page_size=page_size,

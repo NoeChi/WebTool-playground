@@ -13,7 +13,8 @@ const emit = defineEmits<{
 const sortOptions = [
   { value: 'created_at', label: '最新上傳' },
   { value: 'total_clicks', label: '總點擊數' },
-  { value: 'monthly_clicks', label: '本月熱門' }
+  { value: 'monthly_clicks', label: '本月熱門' },
+  { value: 'total_likes', label: '最多按讚' }
 ]
 
 const currentLabel = computed(() => {
@@ -22,8 +23,8 @@ const currentLabel = computed(() => {
 })
 
 function handleChange(value: string) {
-  // 切換排序欄位時，點擊類排序預設降序
-  const newOrder = value.includes('clicks') ? 'desc' : 'desc'
+  // 切換排序欄位時，點擊/按讚類排序預設降序
+  const newOrder = value.includes('clicks') || value.includes('likes') ? 'desc' : 'desc'
   emit('change', value, newOrder)
 }
 

@@ -20,10 +20,12 @@ class WebTool(Base):
         uploader_id: 上傳者 ID
         total_clicks: 總點擊次數
         monthly_clicks: 當月點擊次數
+        total_likes: 總按讚數
         created_at: 上傳時間
         updated_at: 最後更新時間
         uploader: 上傳者（關係）
         click_events: 點擊事件列表（關係）
+        like_events: 按讚事件列表（關係）
     """
 
     __tablename__ = "web_tools"
@@ -39,6 +41,7 @@ class WebTool(Base):
     )
     total_clicks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     monthly_clicks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_likes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=func.now(), nullable=False, index=True
     )
@@ -52,6 +55,9 @@ class WebTool(Base):
     )
     click_events: Mapped[list["ClickEvent"]] = relationship(  # noqa: F821
         "ClickEvent", back_populates="tool", lazy="selectin", cascade="all, delete-orphan"
+    )
+    like_events: Mapped[list["LikeEvent"]] = relationship(  # noqa: F821
+        "LikeEvent", back_populates="tool", lazy="selectin", cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:

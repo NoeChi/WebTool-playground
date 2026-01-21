@@ -151,7 +151,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [total_clicks, monthly_clicks, created_at]
+            enum: [total_clicks, monthly_clicks, total_likes, created_at]
             default: created_at
           description: 排序欄位
         - name: order
@@ -353,6 +353,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /tools/{id}/like:
+    post:
+      tags: [工具]
+      summary: 按讚/取消按讚
+      operationId: toggleLike
+      description: |
+        切換工具的按讚狀態。
+        如果尚未按讚則按讚，如果已按讚則取消按讚。
+        需要登入才能按讚。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 按讚狀態已切換
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeResponse'
+        '401':
+          description: 未授權（需要登入）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 工具不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags: [工具]
+      summary: 取得按讚狀態
+      operationId: getLikeStatus
+      description: |
+        取得工具的按讚狀態。
+        返回總按讚數和當前使用者是否已按讚。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 成功取得按讚狀態
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeStatusResponse'
+        '404':
+          description: 工具不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /users/me:
     get:
       tags: [使用者]
@@ -535,6 +598,14 @@ components:
         monthly_clicks:
           type: integer
           example: 42
+        total_likes:
+          type: integer
+          description: 總按讚數
+          example: 25
+        user_liked:
+          type: boolean
+          description: 當前使用者是否已按讚
+          example: false
         created_at:
           type: string
           format: date-time
@@ -602,3 +673,35 @@ components:
                   message:
                     type: string
                     example: 超過最大長度限制
+
+    LikeResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: 是否成功
+          example: true
+        message:
+          type: string
+          description: 訊息
+          example: 按讚成功
+        liked:
+          type: boolean
+          description: 當前是否已按讚
+          example: true
+        total_likes:
+          type: integer
+          description: 工具總按讚數
+          example: 26
+
+    LikeStatusResponse:
+      type: object
+      properties:
+        liked:
+          type: boolean
+          description: 當前使用者是否已按讚
+          example: false
+        total_likes:
+          type: integer
+          description: 工具總按讚數
+          example: 25

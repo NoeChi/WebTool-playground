@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { Tool } from '@/stores/tools'
+import { useToolsStore } from '@/stores/tools'
+import { useAuthStore } from '@/stores/auth'
+import { ref } from 'vue'
 
 const props = defineProps<{
   tool: Tool
@@ -10,8 +13,30 @@ const emit = defineEmits<{
   click: []
 }>()
 
+const toolsStore = useToolsStore()
+const authStore = useAuthStore()
+const isLiking = ref(false)
+
 function handleClick() {
   emit('click')
+}
+
+async function handleLike(event: Event) {
+  event.stopPropagation()
+  
+  if (!authStore.isAuthenticated) {
+    // 可以在這裡顯示提示或跳轉到登入頁面
+    return
+  }
+  
+  if (isLiking.value) return
+  
+  isLiking.value = true
+  try {
+    await toolsStore.toggleLike(props.tool.id)
+  } finally {
+    isLiking.value = false
+  }
 }
 
 // 格式化日期
@@ -51,19 +76,40 @@ function getRankIcon(rank: number): string {
 <template>
   <article
     class="tool-card"
-    :class="{ highlighted: highlighted, 'has-rank': tool.rank && tool.rank <= 5 }"
+    :class="{ highlighted: highlighted }"
     @click="handleClick"
   >
-    <!-- 排名徽章 -->
-    <div v-if="tool.rank && tool.rank <= 5" class="rank-badge" :class="`rank-${tool.rank}`">
-      <span class="rank-icon">{{ getRankIcon(tool.rank) }}</span>
-      <span class="rank-number">#{{ tool.rank }}</span>
+    <!-- 頂部區域：排名徽章、工具名稱、按讚按鈕 -->
+    <div class="card-top">
+      <!-- 左側：排名徽章 -->
+      <div class="top-left">
+        <div v-if="tool.rank && tool.rank <= 5" class="rank-badge" :class="`rank-${tool.rank}`">
+          <span class="rank-icon">{{ getRankIcon(tool.rank) }}</span>
+          <span class="rank-number">#{{ tool.rank }}</span>
+        </div>
+      </div>
+
+      <!-- 中間：工具名稱 -->
+      <div class="top-center">
+        <h3 class="tool-name">{{ tool.name }}</h3>
+      </div>
+
+      <!-- 右側：按讚按鈕 -->
+      <div class="top-right">
+        <button
+          class="like-btn"
+          :class="{ liked: tool.user_liked, disabled: !authStore.isAuthenticated }"
+          :title="authStore.isAuthenticated ? (tool.user_liked ? '取消按讚' : '按讚') : '請先登入'"
+          :disabled="isLiking"
+          @click="handleLike"
+        >
+          <span class="like-icon">{{ tool.user_liked ? '❤️' : '🤍' }}</span>
+          <span class="like-count">{{ formatNumber(tool.total_likes) }}</span>
+        </button>
+      </div>
     </div>
 
-    <header class="card-header">
-      <h3 class="tool-name">{{ tool.name }}</h3>
-      <span class="uploader">by {{ tool.uploader.username }}</span>
-    </header>
+    <span class="uploader">by {{ tool.uploader.username }}</span>
 
     <p class="tool-description">{{ tool.description }}</p>
 
@@ -119,52 +165,70 @@ function getRankIcon(rank: number): string {
   }
 }
 
-.tool-card.has-rank {
-  border-left: 4px solid var(--warning-color);
+/* 頂部區域佈局 */
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  min-height: 36px;
+}
+
+.top-left {
+  flex: 0 0 auto;
+  min-width: 50px;
+}
+
+.top-center {
+  flex: 1;
+  text-align: center;
+  padding: 0 0.5rem;
+}
+
+.top-right {
+  flex: 0 0 auto;
+  min-width: 50px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .rank-badge {
-  position: absolute;
-  top: -4px;
-  right: 12px;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  padding: 6px 10px 4px;
-  border-radius: 0 0 12px 12px;
+  gap: 0.25rem;
+  padding: 4px 10px;
+  border-radius: 20px;
   font-weight: bold;
   color: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   animation: badgeSlideIn 0.4s ease-out;
-  z-index: 10;
 }
 
 @keyframes badgeSlideIn {
   from {
-    transform: translateY(-20px);
+    transform: translateX(-20px);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
+    transform: translateX(0);
     opacity: 1;
   }
 }
 
 .rank-icon {
-  font-size: 1.4rem;
+  font-size: 1.1rem;
   line-height: 1;
   filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
 }
 
 .rank-number {
-  font-size: 0.7rem;
-  opacity: 0.9;
-  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .rank-badge.rank-1 {
-  background: linear-gradient(180deg, #ffd700 0%, #f9a825 50%, #ff8f00 100%);
-  box-shadow: 0 4px 16px rgba(255, 215, 0, 0.5);
+  background: linear-gradient(90deg, #ffd700 0%, #f9a825 50%, #ff8f00 100%);
+  box-shadow: 0 2px 12px rgba(255, 215, 0, 0.5);
 }
 
 .rank-badge.rank-1 .rank-icon {
@@ -177,34 +241,30 @@ function getRankIcon(rank: number): string {
 }
 
 .rank-badge.rank-2 {
-  background: linear-gradient(180deg, #e8e8e8 0%, #b0b0b0 50%, #909090 100%);
-  box-shadow: 0 4px 12px rgba(160, 160, 160, 0.5);
+  background: linear-gradient(90deg, #e8e8e8 0%, #b0b0b0 50%, #909090 100%);
+  box-shadow: 0 2px 8px rgba(160, 160, 160, 0.5);
 }
 
 .rank-badge.rank-3 {
-  background: linear-gradient(180deg, #d4a574 0%, #cd7f32 50%, #a0522d 100%);
-  box-shadow: 0 4px 12px rgba(205, 127, 50, 0.5);
+  background: linear-gradient(90deg, #d4a574 0%, #cd7f32 50%, #a0522d 100%);
+  box-shadow: 0 2px 8px rgba(205, 127, 50, 0.5);
 }
 
 .rank-badge.rank-4 {
-  background: linear-gradient(180deg, #667eea 0%, #5a67d8 50%, #4c51bf 100%);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  background: linear-gradient(90deg, #667eea 0%, #5a67d8 50%, #4c51bf 100%);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
 }
 
 .rank-badge.rank-5 {
-  background: linear-gradient(180deg, #48bb78 0%, #38a169 50%, #2f855a 100%);
-  box-shadow: 0 4px 12px rgba(72, 187, 120, 0.4);
-}
-
-.card-header {
-  margin-bottom: 0.75rem;
+  background: linear-gradient(90deg, #48bb78 0%, #38a169 50%, #2f855a 100%);
+  box-shadow: 0 2px 8px rgba(72, 187, 120, 0.4);
 }
 
 .tool-name {
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--dark-color);
-  margin-bottom: 0.25rem;
+  margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 1;
   line-clamp: 1;
@@ -213,8 +273,11 @@ function getRankIcon(rank: number): string {
 }
 
 .uploader {
+  display: block;
   font-size: 0.85rem;
   color: var(--secondary-color);
+  text-align: center;
+  margin-bottom: 0.75rem;
 }
 
 .tool-description {
@@ -243,6 +306,66 @@ function getRankIcon(rank: number): string {
 
 .stat {
   color: var(--secondary-color);
+}
+
+.like-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  border: none;
+  background: rgba(245, 245, 245, 0.95);
+  cursor: pointer;
+  border-radius: 20px;
+  transition: all 0.2s;
+  color: var(--secondary-color);
+  font-size: 0.85rem;
+  z-index: 15;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.like-btn:hover:not(.disabled) {
+  background: white;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.like-btn.liked {
+  color: #e91e63;
+  background: #fff0f3;
+}
+
+.like-btn.liked:hover:not(.disabled) {
+  background: #ffe0e6;
+}
+
+.like-btn.liked .like-icon {
+  animation: heartBeat 0.3s ease-in-out;
+}
+
+.like-btn.disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.like-btn:disabled {
+  opacity: 0.5;
+}
+
+.like-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.like-count {
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+@keyframes heartBeat {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
 }
 
 .created-at {

@@ -14,6 +14,8 @@ export interface Tool {
   }
   total_clicks: number
   monthly_clicks: number
+  total_likes: number
+  user_liked: boolean
   created_at: string
   updated_at: string
   rank?: number
@@ -178,6 +180,34 @@ export const useToolsStore = defineStore('tools', () => {
     }
   }
 
+  // 按讚/取消按讚
+  async function toggleLike(toolId: number): Promise<boolean> {
+    try {
+      const response = await api.post<{
+        success: boolean
+        liked: boolean
+        total_likes: number
+      }>(`/tools/${toolId}/like`)
+      
+      // 更新本地按讚狀態
+      const updateToolLike = (tool: Tool | null) => {
+        if (tool && tool.id === toolId) {
+          tool.user_liked = response.data.liked
+          tool.total_likes = response.data.total_likes
+        }
+      }
+      
+      tools.value.forEach(t => updateToolLike(t))
+      myTools.value.forEach(t => updateToolLike(t))
+      updateToolLike(currentTool.value)
+      
+      return response.data.liked
+    } catch (e) {
+      error.value = getErrorMessage(e)
+      throw e
+    }
+  }
+
   // 取得我的工具列表
   const myTools = ref<Tool[]>([])
   const myToolsTotal = ref(0)
@@ -229,6 +259,7 @@ export const useToolsStore = defineStore('tools', () => {
     updateTool,
     deleteTool,
     recordClick,
+    toggleLike,
     fetchMyTools
   }
 })

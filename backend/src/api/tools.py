@@ -5,8 +5,10 @@ from sqlalchemy.orm import Session
 from src.api.deps import CurrentUser, OptionalUser
 from src.core.database import get_db
 from src.schemas.click import ClickResponse
+from src.schemas.like import LikeResponse, LikeStatusResponse
 from src.schemas.tool import ToolCreate, ToolListResponse, ToolResponse, ToolUpdate
 from src.services.click_service import ClickService
+from src.services.like_service import LikeService
 from src.services.tool_service import ToolService
 
 router = APIRouter(prefix="/tools", tags=["工具"])
@@ -20,6 +22,11 @@ def get_tool_service(db: Session = Depends(get_db)) -> ToolService:
 def get_click_service(db: Session = Depends(get_db)) -> ClickService:
     """取得點擊服務實例"""
     return ClickService(db)
+
+
+def get_like_service(db: Session = Depends(get_db)) -> LikeService:
+    """取得按讚服務實例"""
+    return LikeService(db)
 
 
 @router.post(
@@ -56,17 +63,19 @@ async def list_tools(
     sort_by: str = Query(
         "created_at",
         description="排序欄位",
-        enum=["created_at", "total_clicks", "monthly_clicks"],
+        enum=["created_at", "total_clicks", "monthly_clicks", "total_likes"],
     ),
     order: str = Query("desc", description="排序方向", enum=["asc", "desc"]),
+    current_user: OptionalUser = None,
     tool_service: ToolService = Depends(get_tool_service),
+    like_service: LikeService = Depends(get_like_service),
 ) -> ToolListResponse:
     """
     列出工具
 
-    支援按建立時間、總點擊次數或月點擊次數排序。
+    支援按建立時間、總點擊次數、月點擊次數或按讚數排序。
     """
-    return tool_service.list_tools(page, page_size, sort_by, order)
+    return tool_service.list_tools(page, page_size, sort_by, order, current_user, like_service)
 
 
 @router.get(
@@ -77,10 +86,12 @@ async def list_tools(
 )
 async def get_tool(
     tool_id: int,
+    current_user: OptionalUser = None,
     tool_service: ToolService = Depends(get_tool_service),
+    like_service: LikeService = Depends(get_like_service),
 ) -> ToolResponse:
     """取得指定工具的詳細資訊"""
-    return tool_service.get_by_id(tool_id)
+    return tool_service.get_by_id(tool_id, current_user, like_service)
 
 
 @router.put(
@@ -125,9 +136,10 @@ async def get_my_tools(
     page_size: int = Query(20, ge=1, le=100, description="每頁數量"),
     current_user: CurrentUser = None,
     tool_service: ToolService = Depends(get_tool_service),
+    like_service: LikeService = Depends(get_like_service),
 ) -> ToolListResponse:
     """取得當前使用者的工具列表"""
-    return tool_service.get_user_tools(current_user.id, page, page_size)
+    return tool_service.get_user_tools(current_user.id, page, page_size, current_user, like_service)
 
 
 @router.post(
@@ -157,3 +169,44 @@ async def record_click(
         ip_address = forwarded_for.split(",")[0].strip()
 
     return click_service.record_click(tool_id, ip_address, current_user)
+
+
+@router.post(
+    "/{tool_id}/like",
+    response_model=LikeResponse,
+    summary="按讚/取消按讚",
+    description="切換工具的按讚狀態（需要登入）",
+)
+async def toggle_like(
+    tool_id: int,
+    current_user: CurrentUser,
+    like_service: LikeService = Depends(get_like_service),
+) -> LikeResponse:
+    """
+    切換工具按讚狀態
+
+    - 如果尚未按讚，則按讚
+    - 如果已按讚，則取消按讚
+    - 需要登入才能按讚
+    """
+    return like_service.toggle_like(tool_id, current_user)
+
+
+@router.get(
+    "/{tool_id}/like",
+    response_model=LikeStatusResponse,
+    summary="取得按讚狀態",
+    description="取得工具的按讚狀態",
+)
+async def get_like_status(
+    tool_id: int,
+    current_user: OptionalUser,
+    like_service: LikeService = Depends(get_like_service),
+) -> LikeStatusResponse:
+    """
+    取得工具按讚狀態
+
+    - 返回工具的總按讚數
+    - 如果已登入，返回當前使用者是否已按讚
+    """
+    return like_service.get_like_status(tool_id, current_user)

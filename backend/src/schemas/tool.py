@@ -83,6 +83,8 @@ class ToolResponse(BaseModel):
     uploader: UploaderResponse = Field(..., description="上傳者資訊")
     total_clicks: int = Field(..., description="總點擊次數")
     monthly_clicks: int = Field(..., description="當月點擊次數")
+    total_likes: int = Field(0, description="總按讚數")
+    user_liked: bool = Field(False, description="當前使用者是否已按讚")
     created_at: datetime = Field(..., description="上傳時間")
     updated_at: datetime = Field(..., description="最後更新時間")
     rank: int | None = Field(None, description="排名（僅在排序時提供）")
