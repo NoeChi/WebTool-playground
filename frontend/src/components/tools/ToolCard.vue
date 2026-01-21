@@ -94,19 +94,8 @@ function getRankIcon(rank: number): string {
         <h3 class="tool-name">{{ tool.name }}</h3>
       </div>
 
-      <!-- 右側：按讚按鈕 -->
-      <div class="top-right">
-        <button
-          class="like-btn"
-          :class="{ liked: tool.user_liked, disabled: !authStore.isAuthenticated }"
-          :title="authStore.isAuthenticated ? (tool.user_liked ? '取消按讚' : '按讚') : '請先登入'"
-          :disabled="isLiking"
-          @click="handleLike"
-        >
-          <span class="like-icon">{{ tool.user_liked ? '❤️' : '🤍' }}</span>
-          <span class="like-count">{{ formatNumber(tool.total_likes) }}</span>
-        </button>
-      </div>
+      <!-- 右側佔位 -->
+      <div class="top-right"></div>
     </div>
 
     <span class="uploader">by {{ tool.uploader.username }}</span>
@@ -130,6 +119,18 @@ function getRankIcon(rank: number): string {
     <div class="hover-overlay">
       <span class="open-text">點擊開啟 ↗</span>
     </div>
+
+    <!-- 按讚按鈕放在最外層，確保可點擊 -->
+    <button
+      class="like-btn"
+      :class="{ liked: tool.user_liked, disabled: !authStore.isAuthenticated }"
+      :title="authStore.isAuthenticated ? (tool.user_liked ? '取消按讚' : '按讚') : '請先登入'"
+      :disabled="isLiking"
+      @click.stop="handleLike"
+    >
+      <span class="like-icon">{{ tool.user_liked ? '❤️' : '🤍' }}</span>
+      <span class="like-count">{{ formatNumber(tool.total_likes) }}</span>
+    </button>
   </article>
 </template>
 
@@ -142,7 +143,7 @@ function getRankIcon(rank: number): string {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   cursor: pointer;
   transition: all 0.2s;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .tool-card:hover {
@@ -172,6 +173,8 @@ function getRankIcon(rank: number): string {
   justify-content: space-between;
   margin-bottom: 0.5rem;
   min-height: 36px;
+  position: relative;
+  z-index: 20;
 }
 
 .top-left {
@@ -309,19 +312,22 @@ function getRankIcon(rank: number): string {
 }
 
 .like-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
   display: flex;
   align-items: center;
   gap: 0.25rem;
   padding: 0.4rem 0.6rem;
   border: none;
-  background: rgba(245, 245, 245, 0.95);
+  background: rgba(255, 255, 255, 0.95);
   cursor: pointer;
   border-radius: 20px;
   transition: all 0.2s;
   color: var(--secondary-color);
   font-size: 0.85rem;
-  z-index: 15;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  z-index: 100;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
 .like-btn:hover:not(.disabled) {
@@ -335,8 +341,10 @@ function getRankIcon(rank: number): string {
   background: #fff0f3;
 }
 
-.like-btn.liked:hover:not(.disabled) {
+.like-btn.liked:hover {
   background: #ffe0e6;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
 .like-btn.liked .like-icon {
@@ -381,6 +389,10 @@ function getRankIcon(rank: number): string {
   justify-content: center;
   opacity: 0;
   transition: opacity 0.2s;
+  z-index: 10;
+  pointer-events: none;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .tool-card:hover .hover-overlay {
