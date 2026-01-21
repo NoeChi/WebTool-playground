@@ -67,23 +67,28 @@ backend/
 │   ├── api/
 │   │   ├── __init__.py
 │   │   ├── auth.py          # 身份驗證端點
-│   │   ├── tools.py         # 工具 CRUD 端點
-│   │   └── clicks.py        # 點擊追蹤端點
+│   │   ├── tools.py         # 工具 CRUD 和按讚端點
+│   │   ├── deps.py          # 依賴注入
+│   │   └── health.py        # 健康檢查端點
 │   ├── models/
 │   │   ├── __init__.py
 │   │   ├── user.py          # 使用者模型
 │   │   ├── web_tool.py      # 網頁工具模型
-│   │   └── click_event.py   # 點擊事件模型
+│   │   ├── click_event.py   # 點擊事件模型
+│   │   └── like_event.py    # 按讚事件模型
 │   ├── services/
 │   │   ├── __init__.py
 │   │   ├── auth_service.py  # 身份驗證邏輯
 │   │   ├── tool_service.py  # 工具業務邏輯
-│   │   └── click_service.py # 點擊追蹤邏輯
+│   │   ├── click_service.py # 點擊追蹤邏輯
+│   │   ├── like_service.py  # 按讚邏輯
+│   │   └── scheduler.py     # 定時任務排程
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   ├── auth.py          # Pydantic schemas
 │   │   ├── tool.py
-│   │   └── click.py
+│   │   ├── click.py
+│   │   └── like.py          # 按讚 schemas
 │   ├── core/
 │   │   ├── config.py        # 設定管理
 │   │   ├── security.py      # JWT 和密碼處理

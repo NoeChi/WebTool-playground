@@ -18,16 +18,25 @@
 │ password_hash   │  │    │ name                │  │    │ user_id (FK)    │
 │ created_at      │  └───<│ uploader_id (FK)    │  └───<│ ip_address      │
 │                 │       │ description         │       │ clicked_at      │
-│                 │       │ total_clicks        │       │                 │
-│                 │       │ monthly_clicks      │       │                 │
-│                 │       │ created_at          │       │                 │
-│                 │       │ updated_at          │       │                 │
-└─────────────────┘       └─────────────────────────────┴─────────────────┘
+│                 │       │ total_clicks        │       └─────────────────┘
+│                 │       │ monthly_clicks      │
+│                 │       │ total_likes         │       ┌─────────────────┐
+│                 │       │ created_at          │       │   LikeEvent     │
+│                 │       │ updated_at          │       ├─────────────────┤
+│                 │       │                     │──────<│ id (PK)         │
+│                 │       │                     │       │ tool_id (FK)    │
+└─────────────────┘       └─────────────────────┘       │ user_id (FK)    │
+        │                                               │ liked_at        │
+        │                                               └─────────────────┘
+        │                                                       │
+        └───────────────────────────────────────────────────────┘
 
 關係:
 User (1) ──────< (N) WebTool      一個使用者可上傳多個工具
 WebTool (1) ────< (N) ClickEvent  一個工具可有多個點擊事件
 User (1) ────────< (N) ClickEvent 一個使用者可產生多個點擊事件（可選）
+WebTool (1) ────< (N) LikeEvent   一個工具可有多個按讚事件
+User (1) ────────< (N) LikeEvent  一個使用者可按讚多個工具（每工具限一次）
 ```
 
 ---
@@ -87,6 +96,7 @@ class User(Base):
 | `uploader_id` | INT | FK → users.id, NOT NULL | 上傳者參照 |
 | `total_clicks` | INT | NOT NULL, DEFAULT 0 | 總點擊次數 |
 | `monthly_clicks` | INT | NOT NULL, DEFAULT 0 | 當月點擊次數 |
+| `total_likes` | INT | NOT NULL, DEFAULT 0 | 總按讚數 |
 | `created_at` | DATETIME | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 上傳時間 |
 | `updated_at` | DATETIME | NOT NULL, ON UPDATE CURRENT_TIMESTAMP | 最後更新時間 |
 
@@ -96,6 +106,7 @@ class User(Base):
 - `INDEX idx_tool_uploader (uploader_id)`
 - `INDEX idx_tool_total_clicks (total_clicks DESC)`
 - `INDEX idx_tool_monthly_clicks (monthly_clicks DESC)`
+- `INDEX idx_tool_total_likes (total_likes DESC)`
 - `INDEX idx_tool_created (created_at DESC)`
 
 **驗證規則**：
@@ -120,6 +131,7 @@ class WebTool(Base):
     )
     total_clicks: Mapped[int] = mapped_column(default=0, nullable=False)
     monthly_clicks: Mapped[int] = mapped_column(default=0, nullable=False)
+    total_likes: Mapped[int] = mapped_column(default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=func.now(), nullable=False
     )
@@ -130,6 +142,9 @@ class WebTool(Base):
     # 關係
     uploader: Mapped["User"] = relationship(back_populates="tools")
     click_events: Mapped[list["ClickEvent"]] = relationship(
+        back_populates="tool", lazy="selectin"
+    )
+    like_events: Mapped[list["LikeEvent"]] = relationship(
         back_populates="tool", lazy="selectin"
     )
 ```
@@ -176,6 +191,52 @@ class ClickEvent(Base):
     
     # 關係
     tool: Mapped["WebTool"] = relationship(back_populates="click_events")
+```
+
+---
+
+### LikeEvent（按讚事件）
+
+記錄使用者對工具的按讚，每個使用者對每個工具只能按讚一次。
+
+| 欄位 | 類型 | 限制 | 描述 |
+|------|------|------|------|
+| `id` | INT | PK, AUTO_INCREMENT | 事件唯一識別碼 |
+| `tool_id` | INT | FK → web_tools.id, NOT NULL | 被按讚的工具 |
+| `user_id` | INT | FK → users.id, NOT NULL | 按讚者（必須登入） |
+| `liked_at` | DATETIME | NOT NULL, DEFAULT CURRENT_TIMESTAMP | 按讚時間 |
+
+**索引**：
+- `PRIMARY KEY (id)`
+- `UNIQUE INDEX uq_like_tool_user (tool_id, user_id)` — 確保每個使用者對每個工具只能按讚一次
+- `INDEX idx_like_tool (tool_id)`
+- `INDEX idx_like_user (user_id)`
+- `INDEX idx_like_created (liked_at DESC)`
+
+**SQLAlchemy 模型**：
+
+```python
+class LikeEvent(Base):
+    __tablename__ = "like_events"
+
+    __table_args__ = (
+        UniqueConstraint("tool_id", "user_id", name="uq_like_tool_user"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tool_id: Mapped[int] = mapped_column(
+        ForeignKey("web_tools.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    liked_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+    # 關係
+    tool: Mapped["WebTool"] = relationship(back_populates="like_events")
+    user: Mapped["User"] = relationship(back_populates="like_events")
 ```
 
 ---
@@ -246,12 +307,14 @@ CREATE TABLE web_tools (
     uploader_id INT NOT NULL,
     total_clicks INT NOT NULL DEFAULT 0,
     monthly_clicks INT NOT NULL DEFAULT 0,
+    total_likes INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE INDEX idx_tool_url (url(255)),
     INDEX idx_tool_uploader (uploader_id),
     INDEX idx_tool_total_clicks (total_clicks DESC),
     INDEX idx_tool_monthly_clicks (monthly_clicks DESC),
+    INDEX idx_tool_total_likes (total_likes DESC),
     INDEX idx_tool_created (created_at DESC),
     CONSTRAINT fk_tool_uploader FOREIGN KEY (uploader_id) 
         REFERENCES users(id) ON DELETE CASCADE
@@ -269,8 +332,24 @@ CREATE TABLE click_events (
     -- 註：idx_click_rate_limit 已移除（2026-01-06），因為不再使用速率限制
     CONSTRAINT fk_click_tool FOREIGN KEY (tool_id) 
         REFERENCES web_tools(id) ON DELETE CASCADE,
-    CONSTRAINT fk_click_user FOREIGN KEY (user_id) 
+    CONSTRAINT fk_click_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 建立 like_events 表
+CREATE TABLE like_events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tool_id INT NOT NULL,
+    user_id INT NOT NULL,
+    liked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_like_tool (tool_id),
+    INDEX idx_like_user (user_id),
+    INDEX idx_like_created (liked_at DESC),
+    UNIQUE INDEX uq_like_tool_user (tool_id, user_id),
+    CONSTRAINT fk_like_tool FOREIGN KEY (tool_id)
+        REFERENCES web_tools(id) ON DELETE CASCADE,
+    CONSTRAINT fk_like_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
@@ -341,10 +420,24 @@ class ToolResponse(BaseModel):
     uploader_username: str
     total_clicks: int
     monthly_clicks: int
+    total_likes: int
+    user_liked: bool = False  # 當前使用者是否已按讚
     created_at: datetime
     rank: int | None = None  # 僅在排序時包含
-    
+
     model_config = ConfigDict(from_attributes=True)
+
+
+class LikeResponse(BaseModel):
+    success: bool
+    message: str
+    liked: bool  # 當前是否已按讚
+    total_likes: int
+
+
+class LikeStatusResponse(BaseModel):
+    liked: bool  # 當前使用者是否已按讚
+    total_likes: int
 
 
 class PaginatedToolsResponse(BaseModel):

@@ -65,6 +65,7 @@
 - [x] T020 建立 User 模型 backend/src/models/user.py
 - [x] T021 建立 WebTool 模型 backend/src/models/web_tool.py
 - [x] T022 建立 ClickEvent 模型 backend/src/models/click_event.py
+- [x] T022a 建立 LikeEvent 模型 backend/src/models/like_event.py
 - [x] T023 建立模型匯出 backend/src/models/__init__.py
 - [x] T024 執行初始資料庫遷移 backend/alembic/versions/001_initial.py
 
@@ -189,6 +190,30 @@
 - [x] T068 [P] 實作響應式設計樣式 frontend/src/styles/
 - [x] T069 程式碼清理和重構（移除未使用的 import、統一程式碼風格）
 - [x] T070 執行 quickstart.md 驗證（確保開發環境設置指南正確）
+
+---
+
+## Phase 8: 按讚功能（新增功能）
+
+**目標**：使用者可以對喜歡的工具按讚，每個使用者對每個工具只能按讚一次，可以取消按讚
+
+**獨立測試**：登入後對工具按讚、確認按讚數增加、再次點擊取消按讚、確認按讚數減少
+
+### 後端實作
+
+- [x] T071 [P] 建立按讚 Pydantic schemas backend/src/schemas/like.py（LikeResponse、LikeStatusResponse）
+- [x] T072 實作按讚服務 backend/src/services/like_service.py（toggle_like、get_like_status、check_user_liked）
+- [x] T073 實作按讚 API 端點 backend/src/api/tools.py（POST /tools/{id}/like、GET /tools/{id}/like）
+- [x] T074 更新工具列表 API 回應，加入 total_likes 和 user_liked 欄位
+
+### 前端實作
+
+- [x] T075 [P] 更新工具 Store frontend/src/stores/tools.ts（加入按讚狀態和操作）
+- [x] T076 建立按讚按鈕組件 frontend/src/components/tools/LikeButton.vue
+- [x] T077 更新工具卡片組件 frontend/src/components/tools/ToolCard.vue（顯示按讚按鈕和按讚數）
+- [x] T078 更新排序控制組件 frontend/src/components/gallery/SortControls.vue（新增依按讚數排序選項）
+
+**檢查點**：按讚功能完整運作
 
 ---
 

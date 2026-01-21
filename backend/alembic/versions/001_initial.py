@@ -147,6 +147,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # 刪除所有表（反向順序）
+    # 如果先刪 users，會因為外鍵依賴而失敗。所以要從最後建立的表開始刪
     op.drop_table("like_events")
     op.drop_table("click_events")
     op.drop_table("web_tools")
